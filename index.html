@@ -1,0 +1,75 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#15121e">
+    <title>Travel Map</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <h1>Travel Map</h1>
+    <p>Твой персональный путеводитель</p>
+</header>
+
+<main>
+    <select id="city">
+        <option value="beijing">Пекин</option>
+        <option value="chongqing">Чунцин</option>
+        <option value="shanghai">Шанхай</option>
+        <option value="phuket">Пхукет</option>
+        <option value="singapore">Сингапур</option>
+    </select>
+
+    <section id="trip-info"></section>
+
+    <div id="map" style="height:350px"></div>
+
+    <section id="statistics">
+        <span id="total">Всего: 0</span>
+        <span id="visited">Посещено: 0</span>
+        <span id="favorites">Хочу: 0</span>
+    </section>
+
+    <div id="filters">
+        <button data-filter="all">Все</button>
+        <button data-filter="top">★★★</button>
+        <button data-filter="favorites">♡ Хочу</button>
+        <button data-filter="remaining">Осталось</button>
+    </div>
+
+    <select id="category">
+        <option value="all">Все категории</option>
+        <option value="attraction">Достопримечательности</option>
+        <option value="temple">Храмы</option>
+        <option value="beach">Пляжи</option>
+        <option value="food">Кафе и рестораны</option>
+        <option value="shopping">Шоппинг</option>
+        <option value="viewpoint">Смотровые площадки</option>
+        <option value="entertainment">Развлечения</option>
+    </select>
+
+    <input id="search" type="search" placeholder="Найти место">
+
+    <section id="places"></section>
+
+    <button id="location">Я здесь</button>
+</main>
+
+<nav id="navigation">
+    <button data-page="cities">Города</button>
+    <button data-page="saved">Мои места</button>
+    <button data-page="route">Маршрут</button>
+    <button data-page="profile">Профиль</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
