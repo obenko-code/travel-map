@@ -1,0 +1,307 @@
+
+[
+  {
+    "id": 1,
+    "city": "beijing",
+    "name": "Запретный город",
+    "lat": 39.9163,
+    "lng": 116.3972,
+    "category": "attraction",
+    "rating": 3,
+    "description": "Императорский дворцовый комплекс.",
+    "details": "Выделить 3–4 часа. Билеты бронировать заранее."
+  },
+  {
+    "id": 2,
+    "city": "beijing",
+    "name": "Великая Китайская стена — Мутяньюй",
+    "lat": 40.4319,
+    "lng": 116.5704,
+    "category": "attraction",
+    "rating": 3,
+    "description": "Живописный участок Великой Китайской стены."
+  },
+  {
+    "id": 3,
+    "city": "beijing",
+    "name": "Universal Beijing Resort",
+    "lat": 39.8555,
+    "lng": 116.6777,
+    "category": "entertainment",
+    "rating": 3,
+    "description": "Гарри Поттер, аттракционы и тематические зоны.",
+    "details": "Выделить целый день."
+  },
+  {
+    "id": 4,
+    "city": "beijing",
+    "name": "Храм Неба",
+    "lat": 39.8822,
+    "lng": 116.4066,
+    "category": "temple",
+    "rating": 3,
+    "description": "Исторический храмовый комплекс."
+  },
+  {
+    "id": 5,
+    "city": "beijing",
+    "name": "Ванфуцзин",
+    "lat": 39.9146,
+    "lng": 116.4118,
+    "category": "shopping",
+    "rating": 2,
+    "description": "Торговая улица, магазины и рестораны."
+  },
+  {
+    "id": 6,
+    "city": "beijing",
+    "name": "Парк Цзиншань",
+    "lat": 39.9253,
+    "lng": 116.3968,
+    "category": "viewpoint",
+    "rating": 3,
+    "description": "Панорамный вид на Запретный город."
+  },
+  {
+    "id": 7,
+    "city": "chongqing",
+    "name": "Хунъядун",
+    "lat": 29.5617,
+    "lng": 106.5802,
+    "category": "attraction",
+    "rating": 3,
+    "description": "Многоуровневый комплекс с вечерней подсветкой."
+  },
+  {
+    "id": 8,
+    "city": "chongqing",
+    "name": "Станция Лицзыба",
+    "lat": 29.5529,
+    "lng": 106.5397,
+    "category": "attraction",
+    "rating": 3,
+    "description": "Поезд метро проходит сквозь жилой дом."
+  },
+  {
+    "id": 9,
+    "city": "chongqing",
+    "name": "Raffles City Chongqing",
+    "lat": 29.5635,
+    "lng": 106.5892,
+    "category": "shopping",
+    "rating": 3,
+    "description": "Футуристический торговый комплекс."
+  },
+  {
+    "id": 10,
+    "city": "chongqing",
+    "name": "Цзефанбэй",
+    "lat": 29.5578,
+    "lng": 106.5773,
+    "category": "shopping",
+    "rating": 2,
+    "description": "Центральный торговый район города."
+  },
+  {
+    "id": 11,
+    "city": "chongqing",
+    "name": "Старый город Цыцикоу",
+    "lat": 29.5814,
+    "lng": 106.4508,
+    "category": "attraction",
+    "rating": 2,
+    "description": "Традиционные улицы, сувениры и китайская кухня."
+  },
+  {
+    "id": 12,
+    "city": "shanghai",
+    "name": "Набережная Бунд",
+    "lat": 31.2400,
+    "lng": 121.4900,
+    "category": "viewpoint",
+    "rating": 3,
+    "description": "Знаменитый вид на небоскрёбы Шанхая."
+  },
+  {
+    "id": 13,
+    "city": "shanghai",
+    "name": "Нанкинская улица",
+    "lat": 31.2355,
+    "lng": 121.4798,
+    "category": "shopping",
+    "rating": 3,
+    "description": "Главная торговая улица Шанхая."
+  },
+  {
+    "id": 14,
+    "city": "shanghai",
+    "name": "Сад Юй Юань",
+    "lat": 31.2272,
+    "lng": 121.4921,
+    "category": "attraction",
+    "rating": 3,
+    "description": "Традиционный китайский сад и старинные здания."
+  },
+  {
+    "id": 15,
+    "city": "shanghai",
+    "name": "Shanghai Tower",
+    "lat": 31.2335,
+    "lng": 121.5056,
+    "category": "viewpoint",
+    "rating": 3,
+    "description": "Небоскрёб с панорамной смотровой площадкой."
+  },
+  {
+    "id": 16,
+    "city": "shanghai",
+    "name": "Super Brand Mall",
+    "lat": 31.2393,
+    "lng": 121.4998,
+    "category": "shopping",
+    "rating": 2,
+    "description": "Большой торговый центр в районе Пудун."
+  },
+  {
+    "id": 17,
+    "city": "phuket",
+    "name": "Пляж Патонг",
+    "lat": 7.8965,
+    "lng": 98.2965,
+    "category": "beach",
+    "rating": 2,
+    "description": "Оживлённый пляж с развитой инфраструктурой."
+  },
+  {
+    "id": 18,
+    "city": "phuket",
+    "name": "Пляж Карон",
+    "lat": 7.8424,
+    "lng": 98.2947,
+    "category": "beach",
+    "rating": 3,
+    "description": "Длинный песчаный пляж."
+  },
+  {
+    "id": 19,
+    "city": "phuket",
+    "name": "Пляж Януи",
+    "lat": 7.7685,
+    "lng": 98.3062,
+    "category": "beach",
+    "rating": 3,
+    "description": "Небольшая бухта для снорклинга при спокойном море."
+  },
+  {
+    "id": 20,
+    "city": "phuket",
+    "name": "Мыс Промтеп",
+    "lat": 7.7593,
+    "lng": 98.3037,
+    "category": "viewpoint",
+    "rating": 3,
+    "description": "Красивое место для встречи заката."
+  },
+  {
+    "id": 21,
+    "city": "phuket",
+    "name": "Старый город Пхукета",
+    "lat": 7.8848,
+    "lng": 98.3893,
+    "category": "attraction",
+    "rating": 3,
+    "description": "Разноцветные здания, кафе и атмосферные улицы."
+  },
+  {
+    "id": 22,
+    "city": "phuket",
+    "name": "Храм Ват Чалонг",
+    "lat": 7.8468,
+    "lng": 98.3373,
+    "category": "temple",
+    "rating": 3,
+    "description": "Известный буддийский храм Пхукета."
+  },
+  {
+    "id": 23,
+    "city": "phuket",
+    "name": "Остров Пхи-Пхи Дон",
+    "lat": 7.7407,
+    "lng": 98.7784,
+    "category": "entertainment",
+    "rating": 3,
+    "description": "Тропический остров, пляжи и морские экскурсии."
+  },
+  {
+    "id": 24,
+    "city": "phuket",
+    "name": "Maya Bay",
+    "lat": 7.6781,
+    "lng": 98.7657,
+    "category": "beach",
+    "rating": 3,
+    "description": "Знаменитая бухта среди известняковых скал.",
+    "details": "Купание ограничено правилами национального парка."
+  },
+  {
+    "id": 25,
+    "city": "phuket",
+    "name": "Лагуна Пиле",
+    "lat": 7.6857,
+    "lng": 98.7699,
+    "category": "entertainment",
+    "rating": 3,
+    "description": "Бирюзовая лагуна среди высоких скал."
+  },
+  {
+    "id": 26,
+    "city": "singapore",
+    "name": "Gardens by the Bay",
+    "lat": 1.2816,
+    "lng": 103.8636,
+    "category": "attraction",
+    "rating": 3,
+    "description": "Футуристические сады и гигантские супердеревья."
+  },
+  {
+    "id": 27,
+    "city": "singapore",
+    "name": "Marina Bay Sands",
+    "lat": 1.2834,
+    "lng": 103.8607,
+    "category": "viewpoint",
+    "rating": 3,
+    "description": "Знаменитый архитектурный комплекс Сингапура."
+  },
+  {
+    "id": 28,
+    "city": "singapore",
+    "name": "Merlion Park",
+    "lat": 1.2868,
+    "lng": 103.8545,
+    "category": "attraction",
+    "rating": 3,
+    "description": "Символ Сингапура и вид на залив."
+  },
+  {
+    "id": 29,
+    "city": "singapore",
+    "name": "Orchard Road",
+    "lat": 1.3040,
+    "lng": 103.8318,
+    "category": "shopping",
+    "rating": 2,
+    "description": "Главная торговая улица города."
+  },
+  {
+    "id": 30,
+    "city": "singapore",
+    "name": "Jewel Changi Airport",
+    "lat": 1.3602,
+    "lng": 103.9898,
+    "category": "shopping",
+    "rating": 3,
+    "description": "Огромный крытый водопад, тропический сад и магазины.",
+    "details": "Можно посетить перед вылетом 22 декабря."
+  }
+]
