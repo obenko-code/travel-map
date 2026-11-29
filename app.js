@@ -797,3 +797,931 @@ $("city").addEventListener(
 );
 
 
+
+// ==========================================
+// TRAVEL MAP — ОБНОВЛЕНИЕ 2.0
+// Маршруты, ближайшие места, карточки
+// ==========================================
+
+const travelCategories = {
+    attraction:{name:"Достопримечательности",color:"#3289c7",icon:"📷"},
+    shopping:{name:"Шопинг",color:"#9254cc",icon:"🛍"},
+    mall:{name:"Торговые центры",color:"#9254cc",icon:"🛍"},
+    market:{name:"Рынки",color:"#9254cc",icon:"🛍"},
+    clothes:{name:"Одежда",color:"#9254cc",icon:"👕"},
+    shoes:{name:"Обувь",color:"#9254cc",icon:"👟"},
+    souvenirs:{name:"Сувениры",color:"#9254cc",icon:"🎁"},
+    electronics:{name:"Электроника",color:"#9254cc",icon:"📱"},
+    books:{name:"Книжные магазины",color:"#9254cc",icon:"📚"},
+    cosmetics:{name:"Косметика",color:"#9254cc",icon:"💄"},
+    hotel:{name:"Отели",color:"#2c9b76",icon:"🏨"},
+    airport:{name:"Аэропорты",color:"#526478",icon:"✈"},
+    station:{name:"Вокзалы",color:"#526478",icon:"🚆"},
+    transport:{name:"Транспорт",color:"#526478",icon:"🚆"},
+    restaurant:{name:"Рестораны",color:"#e88c35",icon:"🍴"},
+    cafe:{name:"Кафе",color:"#e88c35",icon:"☕"},
+    beach:{name:"Пляжи",color:"#28a9b5",icon:"🌊"},
+    park:{name:"Парки",color:"#45985a",icon:"🌳"},
+    temple:{name:"Храмы",color:"#d4a323",icon:"🏯"},
+    museum:{name:"Музеи",color:"#3289c7",icon:"🏛"},
+    viewpoint:{name:"Смотровые площадки",color:"#3289c7",icon:"📸"},
+    entertainment:{name:"Развлечения",color:"#df5488",icon:"🎡"},
+    island:{name:"Острова",color:"#28a9b5",icon:"🏝"}
+};
+
+// ==========================================
+// ОБЩИЕ ЭЛЕМЕНТЫ ИНТЕРФЕЙСА
+// ==========================================
+
+const travelUpdateStyle = document.createElement("style");
+
+travelUpdateStyle.textContent = `
+    .travel-dialog {
+        width:calc(100% - 24px);
+        max-width:440px;
+        max-height:85vh;
+        overflow:auto;
+        background:#25202e;
+        color:white;
+        border:0;
+        border-radius:20px;
+        padding:18px;
+        box-sizing:border-box;
+    }
+
+    .travel-dialog::backdrop {
+        background:rgba(0,0,0,.65);
+    }
+
+    .travel-dialog h2 {
+        margin:12px 0;
+    }
+
+    .travel-dialog button,
+    .travel-dialog select {
+        display:block;
+        width:100%;
+        padding:13px;
+        margin:8px 0;
+        background:#393342;
+        color:white;
+        border:1px solid #555;
+        border-radius:12px;
+        font-size:14px;
+        box-sizing:border-box;
+    }
+
+    .travel-dialog .travel-close {
+        width:auto;
+        float:right;
+        padding:8px 12px;
+        margin:0;
+    }
+
+    .travel-dialog .travel-primary {
+        background:#4285F4;
+        border:0;
+    }
+
+    .travel-dialog .travel-purple {
+        background:#7255a5;
+        border:0;
+    }
+
+    .travel-dialog .travel-card {
+        background:#393342;
+        border-radius:14px;
+        padding:14px;
+        margin:12px 0;
+    }
+
+    .travel-dialog .travel-muted {
+        color:#aaa;
+    }
+
+    .travel-dialog .travel-link {
+        display:block;
+        text-align:center;
+        padding:12px;
+        margin:8px 0;
+        border:1px solid #555;
+        border-radius:10px;
+        color:#9ed8ff;
+        text-decoration:none;
+    }
+
+    .travel-dialog img {
+        width:100%;
+        height:210px;
+        object-fit:cover;
+        border-radius:14px;
+        margin:10px 0;
+    }
+`;
+
+document.head.appendChild(travelUpdateStyle);
+
+function createTravelDialog(content) {
+    const dialog = document.createElement("dialog");
+
+    dialog.className = "travel-dialog";
+
+    dialog.innerHTML = `
+        <button class="travel-close">✕</button>
+        ${content}
+    `;
+
+    dialog.querySelector(".travel-close")
+        .onclick = () => dialog.close();
+
+    dialog.addEventListener("close",
+        () => dialog.remove());
+
+    document.body.appendChild(dialog);
+
+    return dialog;
+}
+
+function travelSafeUrl(value) {
+    try {
+        const url = new URL(value);
+
+        return url.protocol === "https:"
+            ? url.href : "";
+    } catch {
+        return "";
+    }
+}
+
+function travelDistance(a,b) {
+    return map.distance(
+        [Number(a.lat),Number(a.lng)],
+        [Number(b.lat),Number(b.lng)]
+    );
+}
+
+function formatTravelDistance(distance) {
+    return distance < 1000
+        ? `${Math.round(distance)} м`
+        : `${(distance/1000).toFixed(1)} км`;
+}
+
+// ==========================================
+// 1. ВЫБОР НАЧАЛА МАРШРУТА
+// ==========================================
+
+let pendingRoutePoint = null;
+
+const previousClearWalkingRoute = clearWalkingRoute;
+
+clearWalkingRoute = function() {
+    if (pendingRoutePoint) {
+        map.off("click",pendingRoutePoint);
+        pendingRoutePoint = null;
+    }
+
+    previousClearWalkingRoute();
+};
+
+function chooseRouteStart(destination) {
+    const options = places.filter(p =>
+        p.city === destination.city &&
+        p.id !== destination.id
+    );
+
+    const dialog = createTravelDialog(`
+        <h2>🚶 Пеший маршрут</h2>
+
+        <p>Куда: ${escapeHTML(destination.name)}</p>
+
+        <h3>Откуда?</h3>
+
+        <button class="route-gps travel-primary">
+            📍 Моё местоположение
+        </button>
+
+        <button class="route-hotel">
+            🏨 Мой отель
+        </button>
+
+        <select class="route-start">
+            <option value="">
+                Выбрать другое место
+            </option>
+
+            ${options.map((p,i) => `
+                <option value="${i}">
+                    ${escapeHTML(p.name)}
+                </option>
+            `).join("")}
+        </select>
+
+        <button class="route-selected">
+            Построить маршрут
+        </button>
+
+        <button class="route-manual">
+            🗺 Выбрать точку на карте
+        </button>
+    `);
+
+    dialog.querySelector(".route-gps")
+        .onclick = () => {
+            dialog.close();
+            walkToPlace(destination);
+        };
+
+    dialog.querySelector(".route-hotel")
+        .onclick = () => {
+            const hotel = places.find(p =>
+                p.city === destination.city &&
+                p.category === "hotel"
+            );
+
+            if (!hotel) {
+                alert("Отель пока не добавлен");
+                return;
+            }
+
+            dialog.close();
+            walkBetween(hotel,destination);
+        };
+
+    dialog.querySelector(".route-selected")
+        .onclick = () => {
+            const value = dialog.querySelector(
+                ".route-start"
+            ).value;
+
+            if (value === "") {
+                alert("Выбери начальную точку");
+                return;
+            }
+
+            const start = options[Number(value)];
+
+            dialog.close();
+            walkBetween(start,destination);
+        };
+
+    dialog.querySelector(".route-manual")
+        .onclick = () => {
+            dialog.close();
+            map.closePopup();
+            clearWalkingRoute();
+
+            routePanel.style.display = "block";
+
+            routePanel.innerHTML = `
+                <p>Нажми на начальную точку карты</p>
+                <button class="cancel-point">
+                    Отмена
+                </button>
+            `;
+
+            pendingRoutePoint = event => {
+                pendingRoutePoint = null;
+
+                walkBetween({
+                    name:"Выбранная точка",
+                    lat:event.latlng.lat,
+                    lng:event.latlng.lng
+                },destination);
+            };
+
+            map.once("click",pendingRoutePoint);
+
+            routePanel.querySelector(".cancel-point")
+                .onclick = clearWalkingRoute;
+
+            $("map").scrollIntoView({
+                behavior:"smooth"
+            });
+        };
+
+    dialog.showModal();
+}
+
+// ==========================================
+// ПОСТРОЕНИЕ МАРШРУТА МЕЖДУ ТОЧКАМИ
+// ==========================================
+
+async function walkBetween(start,end) {
+    clearWalkingRoute();
+
+    const request = routeRequest;
+
+    map.closePopup();
+
+    routePanel.style.display = "block";
+    routePanel.textContent =
+        "Строим пеший маршрут...";
+
+    try {
+        const url =
+            "https://routing.openstreetmap.de" +
+            "/routed-foot/route/v1/driving/" +
+            `${start.lng},${start.lat};` +
+            `${end.lng},${end.lat}` +
+            "?overview=full&geometries=geojson";
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            throw new Error("Route error");
+        }
+
+        const data = await response.json();
+
+        if (request !== routeRequest) return;
+
+        if (!data.routes?.length) {
+            throw new Error("No route");
+        }
+
+        const route = data.routes[0];
+
+        walkingRoute = L.geoJSON(
+            route.geometry,{
+                style:{
+                    color:"#4285F4",
+                    weight:6,
+                    opacity:0.9
+                }
+            }
+        ).addTo(map);
+
+        map.fitBounds(
+            walkingRoute.getBounds(),
+            {padding:[30,30]}
+        );
+
+        const km =
+            (route.distance/1000).toFixed(2);
+
+        const min =
+            Math.ceil(route.duration/60);
+
+        const time = min >= 60
+            ? `${Math.floor(min/60)} ч ${min%60} мин`
+            : `${min} мин`;
+
+        routePanel.innerHTML = `
+            <h3>🚶 Пеший маршрут</h3>
+
+            <p>Откуда: ${escapeHTML(start.name)}</p>
+
+            <p>Куда: ${escapeHTML(end.name)}</p>
+
+            <h2>${km} км · ${time}</h2>
+
+            <button class="clear-route">
+                Очистить маршрут
+            </button>
+        `;
+
+        routePanel.querySelector(".clear-route")
+            .onclick = clearWalkingRoute;
+
+        $("map").scrollIntoView({
+            behavior:"smooth"
+        });
+
+    } catch(error) {
+        if (request !== routeRequest) return;
+
+        routePanel.innerHTML = `
+            <p>Не удалось построить маршрут</p>
+
+            <a style="color:#9ed8ff"
+                target="_blank"
+                rel="noopener"
+                href="https://www.google.com/maps/dir/?api=1&origin=${start.lat},${start.lng}&destination=${end.lat},${end.lng}&travelmode=walking">
+                Открыть в Google Maps
+            </a>
+
+            <p>
+                <button class="clear-route">
+                    Закрыть
+                </button>
+            </p>
+        `;
+
+        routePanel.querySelector(".clear-route")
+            .onclick = clearWalkingRoute;
+    }
+}
+
+// ==========================================
+// 2. ЧТО РЯДОМ?
+// ==========================================
+
+function openNearbyPlaces(center) {
+    const candidates = places.filter(p =>
+        p.city === center.city &&
+        p.id !== center.id
+    );
+
+    const categories = [...new Set(
+        candidates.map(p => p.category)
+    )].filter(Boolean);
+
+    const dialog = createTravelDialog(`
+        <h2>📍 Что рядом?</h2>
+
+        <p>${escapeHTML(center.name)}</p>
+
+        <select class="nearby-radius">
+            <option value="500">500 метров</option>
+            <option value="1000" selected>1 км</option>
+            <option value="3000">3 км</option>
+            <option value="5000">5 км</option>
+        </select>
+
+        <select class="nearby-category">
+            <option value="">Все категории</option>
+        </select>
+
+        <div class="nearby-results"></div>
+    `);
+
+    const categorySelect = dialog.querySelector(
+        ".nearby-category"
+    );
+
+    categories.forEach(category => {
+        const option = document.createElement("option");
+
+        option.value = category;
+
+        option.textContent =
+            travelCategories[category]?.name ||
+            category;
+
+        categorySelect.appendChild(option);
+    });
+
+    function renderNearby() {
+        const radius = Number(
+            dialog.querySelector(
+                ".nearby-radius"
+            ).value
+        );
+
+        const category = categorySelect.value;
+
+        const results = candidates
+            .filter(p =>
+                !category || p.category === category
+            )
+            .map(p => ({
+                place:p,
+                distance:travelDistance(center,p)
+            }))
+            .filter(item =>
+                item.distance <= radius
+            )
+            .sort((a,b) =>
+                a.distance-b.distance
+            );
+
+        const container = dialog.querySelector(
+            ".nearby-results"
+        );
+
+        container.innerHTML = `
+            <p>Найдено мест: ${results.length}</p>
+        `;
+
+        if (!results.length) {
+            container.innerHTML += `
+                <p>Увеличь радиус поиска</p>
+            `;
+        }
+
+        results.forEach(item => {
+            const p = item.place;
+
+            const categoryInfo =
+                travelCategories[p.category];
+
+            const card = document.createElement("div");
+
+            card.className = "travel-card";
+
+            card.innerHTML = `
+                <strong>
+                    ${categoryInfo?.icon || "📍"}
+                    ${escapeHTML(p.name)}
+                </strong>
+
+                <p style="color:#9ed8ff">
+                    ${formatTravelDistance(item.distance)}
+                    по прямой
+                </p>
+
+                <p>${escapeHTML(p.description || "")}</p>
+
+                <button class="nearby-show">
+                    На карте
+                </button>
+
+                <button class="nearby-walk travel-primary">
+                    🚶 Пешком
+                </button>
+
+                <button class="nearby-details">
+                    Подробнее
+                </button>
+            `;
+
+            card.querySelector(".nearby-show")
+                .onclick = () => {
+                    dialog.close();
+
+                    map.setView([p.lat,p.lng],17);
+
+                    let found = false;
+
+                    markers.eachLayer(marker => {
+                        const point = marker.getLatLng();
+
+                        if (
+                            point.lat === Number(p.lat) &&
+                            point.lng === Number(p.lng)
+                        ) {
+                            marker.openPopup();
+                            found = true;
+                        }
+                    });
+
+                    if (!found) {
+                        const popup = L.popup()
+                            .setLatLng([p.lat,p.lng]);
+
+                        const content =
+                            document.createElement("div");
+
+                        content.textContent = p.name;
+
+                        popup.setContent(content)
+                            .openOn(map);
+                    }
+
+                    $("map").scrollIntoView({
+                        behavior:"smooth"
+                    });
+                };
+
+            card.querySelector(".nearby-walk")
+                .onclick = () => {
+                    dialog.close();
+                    walkBetween(center,p);
+                };
+
+            card.querySelector(".nearby-details")
+                .onclick = () => {
+                    dialog.close();
+                    openPlaceDetails(p);
+                };
+
+            container.appendChild(card);
+        });
+    }
+
+    dialog.querySelector(".nearby-radius")
+        .onchange = renderNearby;
+
+    categorySelect.onchange = renderNearby;
+
+    renderNearby();
+
+    dialog.showModal();
+}
+
+// ==========================================
+// 3. РАСШИРЕННЫЕ КАРТОЧКИ МЕСТ
+// ==========================================
+
+openPlaceDetails = function(p) {
+    const category = travelCategories[p.category];
+
+    const dialog = createTravelDialog(`
+        <div class="details-photo"></div>
+
+        <h2>${escapeHTML(p.name)}</h2>
+
+        ${p.localName ? `
+            <p class="travel-muted">
+                ${escapeHTML(p.localName)}
+            </p>
+        ` : ""}
+
+        <p style="color:#e6b83e">
+            ${"★".repeat(p.rating || 1)}
+        </p>
+
+        ${category ? `
+            <p class="travel-muted">
+                ${category.icon} ${category.name}
+            </p>
+        ` : ""}
+
+        <p>${escapeHTML(p.description || "")}</p>
+
+        ${p.details && p.details !== p.description
+            ? `<p>${escapeHTML(p.details)}</p>`
+            : ""}
+
+        <div class="details-facts"></div>
+
+        ${p.tips ? `
+            <h3>Полезные советы</h3>
+            <p>${escapeHTML(p.tips)}</p>
+        ` : ""}
+
+        <button class="details-walk travel-primary">
+            🚶 Построить маршрут
+        </button>
+
+        <button class="details-nearby travel-purple">
+            📍 Что рядом?
+        </button>
+
+        <button class="details-favorite">
+            ${favorites.includes(p.id)
+                ? "♥ В избранном"
+                : "♡ В избранное"}
+        </button>
+
+        <button class="details-visited">
+            ${visited.includes(p.id)
+                ? "✓ Посещено"
+                : "Отметить посещение"}
+        </button>
+
+        <div class="details-links"></div>
+    `);
+
+    const photoUrl = travelSafeUrl(p.photo);
+
+    if (photoUrl) {
+        const image = document.createElement("img");
+
+        image.src = photoUrl;
+        image.alt = p.name;
+        image.loading = "lazy";
+
+        image.onerror = () => image.remove();
+
+        dialog.querySelector(".details-photo")
+            .appendChild(image);
+    }
+
+    const facts = [
+        ["🕒 Время работы",p.hours],
+        ["💳 Стоимость",p.price],
+        ["⏳ На посещение",p.duration],
+        ["📍 Адрес",p.address],
+        ["🚇 Транспорт",p.transport]
+    ];
+
+    facts.forEach(([label,value]) => {
+        if (!value) return;
+
+        const row = document.createElement("div");
+
+        row.className = "travel-card";
+
+        row.textContent = `${label}: ${value}`;
+
+        dialog.querySelector(".details-facts")
+            .appendChild(row);
+    });
+
+    function addLink(label,url) {
+        const safe = travelSafeUrl(url);
+
+        if (!safe) return;
+
+        const link = document.createElement("a");
+
+        link.href = safe;
+        link.textContent = label;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.className = "travel-link";
+
+        dialog.querySelector(".details-links")
+            .appendChild(link);
+    }
+
+    addLink("Google Maps",mapsLink(p));
+
+    if (["beijing","chongqing","shanghai"]
+        .includes(String(p.city).toLowerCase())) {
+
+        const amapUrl =
+            "https://uri.amap.com/search?keyword=" +
+            encodeURIComponent(p.localName || p.name);
+
+        addLink("Amap",amapUrl);
+    }
+
+    if (p.booking) {
+        addLink("Купить билеты",p.booking);
+    }
+
+    if (p.website) {
+        addLink("Официальный сайт",p.website);
+    }
+
+    dialog.querySelector(".details-walk")
+        .onclick = () => {
+            dialog.close();
+            chooseRouteStart(p);
+        };
+
+    dialog.querySelector(".details-nearby")
+        .onclick = () => {
+            dialog.close();
+            openNearbyPlaces(p);
+        };
+
+    dialog.querySelector(".details-favorite")
+        .onclick = event => {
+            favorites = favorites.includes(p.id)
+                ? favorites.filter(id => id !== p.id)
+                : [...favorites,p.id];
+
+            save();
+            render();
+
+            event.target.textContent =
+                favorites.includes(p.id)
+                    ? "♥ В избранном"
+                    : "♡ В избранное";
+        };
+
+    dialog.querySelector(".details-visited")
+        .onclick = event => {
+            visited = visited.includes(p.id)
+                ? visited.filter(id => id !== p.id)
+                : [...visited,p.id];
+
+            save();
+            render();
+
+            event.target.textContent =
+                visited.includes(p.id)
+                    ? "✓ Посещено"
+                    : "Отметить посещение";
+        };
+
+    dialog.showModal();
+};
+
+// ==========================================
+// 4. ЦВЕТА И ОБОЗНАЧЕНИЯ НА КАРТЕ
+// ==========================================
+
+function updateTravelMarkers() {
+    markers.eachLayer(marker => {
+        const point = marker.getLatLng();
+
+        const p = places.find(item =>
+            Number(item.lat) === point.lat &&
+            Number(item.lng) === point.lng
+        );
+
+        if (!p) return;
+
+        const category =
+            travelCategories[p.category];
+
+        const done = visited.includes(p.id);
+        const fav = favorites.includes(p.id);
+
+        const color = done
+            ? "#777777"
+            : fav
+                ? "#df5488"
+                : category &&
+                  p.category !== "attraction"
+                    ? category.color
+                    : p.rating === 3
+                        ? "#d4a323"
+                        : "#3289c7";
+
+        marker.setStyle({
+            fillColor:color,
+            fillOpacity:1,
+            radius:14
+        });
+
+        if (
+            category &&
+            p.category !== "attraction" ||
+            done || fav
+        ) {
+            marker.unbindTooltip();
+
+            marker.bindTooltip(
+                done ? "✓"
+                    : fav ? "♥"
+                    : category.icon,
+                {
+                    permanent:true,
+                    direction:"center",
+                    className:"travel-map-number"
+                }
+            );
+        }
+    });
+}
+
+const renderBeforeTravelUpdate = render;
+
+render = function(reopenId = null) {
+    renderBeforeTravelUpdate(reopenId);
+    updateTravelMarkers();
+};
+
+// ==========================================
+// 5. НОВЫЕ КНОПКИ В КАРТОЧКАХ НА КАРТЕ
+// ==========================================
+
+map.on("popupopen",event => {
+    const marker = event.popup._source;
+
+    if (!marker || !markers.hasLayer(marker)) {
+        return;
+    }
+
+    const point = marker.getLatLng();
+
+    const p = places.find(item =>
+        Number(item.lat) === point.lat &&
+        Number(item.lng) === point.lng
+    );
+
+    if (!p) return;
+
+    const popup = event.popup.getContent();
+
+    if (!(popup instanceof HTMLElement)) return;
+
+    function addPopupButton(
+        className,label,color,action
+    ) {
+        let button = popup.querySelector(
+            "." + className
+        );
+
+        if (!button) {
+            button = document.createElement("button");
+            button.className = className;
+            popup.appendChild(button);
+        }
+
+        button.textContent = label;
+
+        button.style.cssText = `
+            display:block;
+            width:100%;
+            padding:12px;
+            margin-top:8px;
+            background:${color};
+            color:white;
+            border:0;
+            border-radius:10px;
+            font-weight:bold;
+        `;
+
+        button.onclick = action;
+    }
+
+    addPopupButton(
+        "walk-button",
+        "🚶 Построить маршрут",
+        "#4285F4",
+        () => chooseRouteStart(p)
+    );
+
+    addPopupButton(
+        "nearby-button",
+        "📍 Что рядом?",
+        "#7255a5",
+        () => openNearbyPlaces(p)
+    );
+});
+
+if (places.length) {
+    render();
+}
+
+// ==========================================
+// КОНЕЦ ОБНОВЛЕНИЯ TRAVEL MAP 2.0
+// ==========================================
+
+
