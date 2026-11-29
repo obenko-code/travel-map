@@ -574,3 +574,226 @@ mapNumberStyle.textContent = `
 
 document.head.appendChild(mapNumberStyle);
 
+
+// Travel Map — пешеходные маршруты
+
+let walkingRoute = null;
+let routeRequest = 0;
+
+const routePanel = document.createElement("div");
+
+routePanel.style.cssText = `
+    display:none;
+    background:#25202e;
+    color:white;
+    padding:15px;
+    margin:10px 0;
+    border-radius:15px;
+`;
+
+$("map").after(routePanel);
+
+function clearWalkingRoute() {
+    routeRequest++;
+
+    if (walkingRoute) {
+        map.removeLayer(walkingRoute);
+        walkingRoute = null;
+    }
+
+    routePanel.style.display = "none";
+}
+
+async function walkToPlace(p) {
+    clearWalkingRoute();
+
+    const request = routeRequest;
+
+    routePanel.style.display = "block";
+    routePanel.textContent =
+        "Определяем местоположение...";
+
+    try {
+        const position = await new Promise(
+            (resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(
+                    resolve,
+                    reject,
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 15000
+                    }
+                );
+            }
+        );
+
+        if (request !== routeRequest) return;
+
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+
+        routePanel.textContent =
+            "Строим пеший маршрут...";
+
+        const url =
+            "https://routing.openstreetmap.de" +
+            "/routed-foot/route/v1/driving/" +
+            `${lng},${lat};${p.lng},${p.lat}` +
+            "?overview=full&geometries=geojson";
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            throw new Error("Route unavailable");
+        }
+
+        const data = await response.json();
+
+        if (request !== routeRequest) return;
+
+        if (!data.routes || !data.routes.length) {
+            throw new Error("No route");
+        }
+
+        const route = data.routes[0];
+
+        walkingRoute = L.geoJSON(
+            route.geometry,
+            {
+                style: {
+                    color: "#4285F4",
+                    weight: 6,
+                    opacity: 0.9
+                }
+            }
+        ).addTo(map);
+
+        if (userMarker) {
+            map.removeLayer(userMarker);
+        }
+
+        userMarker = L.circleMarker(
+            [lat, lng],
+            {
+                radius: 8,
+                color: "#ffffff",
+                weight: 3,
+                fillColor: "#4285F4",
+                fillOpacity: 1
+            }
+        ).addTo(map).bindPopup("Вы здесь");
+
+        map.closePopup();
+
+        map.fitBounds(
+            walkingRoute.getBounds(),
+            {padding: [25, 25]}
+        );
+
+        const distance =
+            (route.distance / 1000).toFixed(2);
+
+        const minutes =
+            Math.ceil(route.duration / 60);
+
+        const duration = minutes >= 60
+            ? `${Math.floor(minutes / 60)} ч ${minutes % 60} мин`
+            : `${minutes} мин`;
+
+        routePanel.innerHTML = `
+            <h3>🚶 Пеший маршрут</h3>
+
+            <p>${escapeHTML(p.name)}</p>
+
+            <h2>${distance} км · ${duration}</h2>
+
+            <button class="clear-route">
+                Очистить маршрут
+            </button>
+        `;
+
+        routePanel.querySelector(".clear-route")
+            .onclick = clearWalkingRoute;
+
+        $("map").scrollIntoView({
+            behavior: "smooth"
+        });
+
+    } catch (error) {
+        if (request !== routeRequest) return;
+
+        routePanel.innerHTML = `
+            <p>Не удалось построить маршрут.
+            Проверь геолокацию и интернет.</p>
+
+            <a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.lat + "," + p.lng)}&travelmode=walking"
+                target="_blank"
+                rel="noopener"
+                style="color:#9ed8ff">
+                Открыть пеший маршрут в Google Maps
+            </a>
+
+            <p>
+                <button class="clear-route">
+                    Закрыть
+                </button>
+            </p>
+        `;
+
+        routePanel.querySelector(".clear-route")
+            .onclick = clearWalkingRoute;
+    }
+}
+
+map.on("popupopen", event => {
+    const marker = event.popup._source;
+
+    if (!marker || !markers.hasLayer(marker)) {
+        return;
+    }
+
+    const point = marker.getLatLng();
+
+    const p = places.find(item =>
+        Number(item.lat) === point.lat &&
+        Number(item.lng) === point.lng
+    );
+
+    if (!p) return;
+
+    const popup = event.popup.getContent();
+
+    if (!(popup instanceof HTMLElement)) return;
+
+    if (popup.querySelector(".walk-button")) {
+        return;
+    }
+
+    const button = document.createElement("button");
+
+    button.className = "walk-button";
+    button.textContent = "🚶 Пешком сюда";
+
+    button.style.cssText = `
+        display:block;
+        width:100%;
+        padding:12px;
+        margin-top:8px;
+        background:#4285F4;
+        color:white;
+        border:0;
+        border-radius:10px;
+        font-weight:bold;
+    `;
+
+    button.onclick = () => walkToPlace(p);
+
+    popup.appendChild(button);
+});
+
+$("city").addEventListener(
+    "change",
+    clearWalkingRoute
+);
+
+
