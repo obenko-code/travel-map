@@ -1725,3 +1725,582 @@ if (places.length) {
 // ==========================================
 
 
+// Travel Map — личное путешествие
+
+const tripStorageKey = "travel_personal_trip_v1";
+
+let personalTrip = readStorage(tripStorageKey);
+
+if (!Array.isArray(personalTrip)) {
+    personalTrip = [];
+}
+
+function savePersonalTrip() {
+    try {
+        localStorage.setItem(
+            tripStorageKey,
+            JSON.stringify(personalTrip)
+        );
+        return true;
+    } catch {
+        alert("Не удалось сохранить данные.");
+        return false;
+    }
+}
+
+const tripButton = document.querySelector(
+    '#navigation button[data-page="profile"]'
+);
+
+tripButton.textContent = "Поездка";
+
+const personalTripStyle =
+    document.createElement("style");
+
+personalTripStyle.textContent = `
+    .personal-trip input,
+    .personal-trip select,
+    .personal-trip textarea {
+        width: 100%;
+        padding: 12px;
+        margin: 6px 0 14px;
+        border-radius: 10px;
+        border: 1px solid #51465f;
+        background: #191622;
+        color: white;
+        box-sizing: border-box;
+        font-size: 16px;
+    }
+
+    .personal-trip button {
+        padding: 12px;
+        border-radius: 10px;
+        border: none;
+        background: #7953b5;
+        color: white;
+        margin: 4px 0;
+    }
+
+    .personal-trip label {
+        color: #c8bfd5;
+        font-size: 13px;
+    }
+
+    .personal-trip h2 {
+        margin: 8px 0;
+    }
+
+    .personal-trip p {
+        line-height: 1.5;
+    }
+
+    .personal-trip-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .personal-trip dialog {
+        color: white;
+    }
+`;
+
+document.head.appendChild(personalTripStyle);
+
+function tripDate(value) {
+    if (!value) return "Не указано";
+
+    return value
+        .replace("T", " ")
+        .replace(
+            /^(\d{4})-(\d{2})-(\d{2})/,
+            "$3.$2.$1"
+        );
+}
+
+function editTripItem(type, existing = null) {
+    const item = existing || {};
+    const isHotel = type === "hotel";
+
+    const dialog = document.createElement("dialog");
+
+    dialog.className = "personal-trip";
+
+    dialog.style.cssText = `
+        width:calc(100% - 28px);
+        max-width:420px;
+        max-height:85vh;
+        overflow:auto;
+        background:#25202e;
+        color:white;
+        border:none;
+        border-radius:20px;
+        padding:20px;
+        box-sizing:border-box;
+    `;
+
+    dialog.innerHTML = `
+        <h2>${isHotel ? "🏨 Отель" : "✈️ Перелёт"}</h2>
+
+        <form>
+            <label>Город</label>
+            <select name="city">
+                ${Object.entries(cities).map(
+                    ([key, city]) => `
+                    <option value="${key}">
+                        ${escapeHTML(city.name)}
+                    </option>`
+                ).join("")}
+            </select>
+
+            <label>
+                ${isHotel
+                    ? "Название отеля"
+                    : "Номер рейса и авиакомпания"}
+            </label>
+            <input name="name" required>
+
+            <label>
+                ${isHotel
+                    ? "Адрес"
+                    : "Откуда — куда"}
+            </label>
+            <input name="address">
+
+            <label>
+                ${isHotel
+                    ? "Заселение"
+                    : "Вылет — местное время"}
+            </label>
+            <input type="datetime-local" name="start">
+
+            <label>
+                ${isHotel
+                    ? "Выселение"
+                    : "Прилёт — местное время"}
+            </label>
+            <input type="datetime-local" name="end">
+
+            ${isHotel ? `
+                <label>Широта (необязательно)</label>
+                <input name="lat" inputmode="decimal">
+
+                <label>Долгота (необязательно)</label>
+                <input name="lng" inputmode="decimal">
+            ` : ""}
+
+            <label>
+                ${isHotel
+                    ? "Стоимость проживания"
+                    : "Стоимость билета"}
+            </label>
+            <input name="price">
+
+            <label>Заметки</label>
+            <textarea name="notes" rows="4"></textarea>
+
+            <div class="personal-trip-actions">
+                <button type="submit">
+                    Сохранить
+                </button>
+
+                <button type="button" class="cancel">
+                    Отмена
+                </button>
+            </div>
+        </form>
+    `;
+
+    document.body.appendChild(dialog);
+
+    const form = dialog.querySelector("form");
+
+    form.elements.city.value =
+        item.city || currentCity;
+
+    [
+        "name", "address", "start",
+        "end", "lat", "lng", "price", "notes"
+    ].forEach(key => {
+        if (form.elements[key]) {
+            form.elements[key].value =
+                item[key] ?? "";
+        }
+    });
+
+    form.onsubmit = event => {
+        event.preventDefault();
+
+        const data = Object.fromEntries(
+            new FormData(form).entries()
+        );
+
+        if (isHotel && (data.lat || data.lng)) {
+            const lat = Number(data.lat);
+            const lng = Number(data.lng);
+
+            if (
+                !data.lat || !data.lng ||
+                !Number.isFinite(lat) ||
+                !Number.isFinite(lng) ||
+                Math.abs(lat) > 90 ||
+                Math.abs(lng) > 180
+            ) {
+                alert("Проверь координаты отеля.");
+                return;
+            }
+        }
+
+        const updated = {
+            ...data,
+            type,
+            id: item.id ||
+                Date.now().toString() +
+                Math.random().toString(36).slice(2)
+        };
+
+        const previous = personalTrip;
+
+        personalTrip = [
+            ...personalTrip.filter(
+                x => x.id !== updated.id
+            ),
+            updated
+        ];
+
+        if (!savePersonalTrip()) {
+            personalTrip = previous;
+            return;
+        }
+
+        dialog.close();
+        render();
+    };
+
+    dialog.querySelector(".cancel").onclick =
+        () => dialog.close();
+
+    dialog.addEventListener(
+        "close",
+        () => dialog.remove()
+    );
+
+    dialog.showModal();
+}
+
+function renderPersonalTrip() {
+    const container = $("places");
+
+    container.innerHTML = `
+        <section class="personal-trip">
+            <div class="place-card">
+                <h2>🧳 Моё путешествие</h2>
+                <p>7–22 декабря 2026</p>
+
+                <p>
+                    Китай → Таиланд → Сингапур
+                </p>
+
+                <div class="personal-trip-actions">
+                    <button id="add-trip-hotel">
+                        + Отель
+                    </button>
+
+                    <button id="add-trip-flight">
+                        + Перелёт
+                    </button>
+                </div>
+
+                <p style="color:#b6a7c8;font-size:12px">
+                    Личные данные хранятся
+                    на этом устройстве.
+                </p>
+            </div>
+
+            <div id="personal-trip-list"></div>
+        </section>
+    `;
+
+    $("add-trip-hotel").onclick =
+        () => editTripItem("hotel");
+
+    $("add-trip-flight").onclick =
+        () => editTripItem("flight");
+
+    const list = $("personal-trip-list");
+
+    Object.entries(cities).forEach(
+        ([cityKey, city]) => {
+
+        const section = document.createElement("div");
+
+        section.className = "place-card";
+
+        section.innerHTML = `
+            <h2>${escapeHTML(city.name)}</h2>
+            <p>${escapeHTML(city.dates)}</p>
+        `;
+
+        const items = personalTrip
+            .filter(p => p.city === cityKey)
+            .sort((a, b) =>
+                (a.start || "").localeCompare(
+                    b.start || ""
+                )
+            );
+
+        if (!items.length) {
+            const empty = document.createElement("p");
+            empty.textContent =
+                "Бронирования пока не добавлены.";
+            empty.style.color = "#b6a7c8";
+            section.appendChild(empty);
+        }
+
+        items.forEach(item => {
+            const card = document.createElement("div");
+
+            card.style.cssText = `
+                border-top:1px solid #51465f;
+                padding:14px 0;
+            `;
+
+            const isHotel = item.type === "hotel";
+
+            card.innerHTML = `
+                <h3>
+                    ${isHotel ? "🏨" : "✈️"}
+                    ${escapeHTML(item.name)}
+                </h3>
+
+                <p>${escapeHTML(item.address)}</p>
+
+                <p>
+                    ${isHotel ? "Заселение" : "Вылет"}:
+                    ${escapeHTML(tripDate(item.start))}
+                </p>
+
+                <p>
+                    ${isHotel ? "Выселение" : "Прилёт"}:
+                    ${escapeHTML(tripDate(item.end))}
+                </p>
+
+                ${item.price ? `
+                    <p>💳 ${escapeHTML(item.price)}</p>
+                ` : ""}
+
+                ${item.notes ? `
+                    <p>${escapeHTML(item.notes)}</p>
+                ` : ""}
+
+                <div class="personal-trip-actions">
+                    <button class="edit-item">
+                        Изменить
+                    </button>
+
+                    ${isHotel ? `
+                        <button class="hotel-map">
+                            На карте
+                        </button>
+                    ` : ""}
+
+                    <button class="delete-item">
+                        Удалить
+                    </button>
+                </div>
+            `;
+
+            card.querySelector(".edit-item").onclick =
+                () => editTripItem(item.type, item);
+
+            card.querySelector(".delete-item").onclick =
+                () => {
+                    if (!confirm("Удалить запись?")) return;
+
+                    const previous = personalTrip;
+
+                    personalTrip = personalTrip.filter(
+                        x => x.id !== item.id
+                    );
+
+                    if (!savePersonalTrip()) {
+                        personalTrip = previous;
+                        return;
+                    }
+
+                    render();
+                };
+
+            const mapButton =
+                card.querySelector(".hotel-map");
+
+            if (mapButton) {
+                mapButton.onclick = () => {
+                    if (
+                        item.lat && item.lng &&
+                        Number.isFinite(Number(item.lat)) &&
+                        Number.isFinite(Number(item.lng))
+                    ) {
+                        showPersonalHotel(item);
+                    } else {
+                        const query = [
+                            item.name,
+                            item.address,
+                            city.name
+                        ].filter(Boolean).join(" ");
+
+                        window.open(
+                            "https://www.google.com/maps/search/?api=1&query=" +
+                            encodeURIComponent(query),
+                            "_blank",
+                            "noopener"
+                        );
+                    }
+                };
+            }
+
+            section.appendChild(card);
+        });
+
+        list.appendChild(section);
+    });
+}
+
+const personalHotelMarkers =
+    L.layerGroup().addTo(map);
+
+function showPersonalHotel(item) {
+    currentCity = item.city;
+    currentPage = "cities";
+    currentFilter = "all";
+
+    $("city").value = item.city;
+    $("search").value = "";
+    $("category").value = "all";
+
+    save();
+    render();
+
+    map.setView(
+        [Number(item.lat), Number(item.lng)],
+        16
+    );
+
+    personalHotelMarkers.eachLayer(marker => {
+        if (marker.tripId === item.id) {
+            marker.openPopup();
+        }
+    });
+
+    $("map").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+function renderPersonalHotels() {
+    personalHotelMarkers.clearLayers();
+
+    if (
+        currentPage === "profile" ||
+        currentPage === "route"
+    ) return;
+
+    personalTrip.filter(item =>
+        item.type === "hotel" &&
+        item.city === currentCity &&
+        item.lat && item.lng &&
+        Number.isFinite(Number(item.lat)) &&
+        Number.isFinite(Number(item.lng))
+    ).forEach(item => {
+
+        const marker = L.marker(
+            [Number(item.lat), Number(item.lng)],
+            {
+                icon: L.divIcon({
+                    className: "personal-hotel-marker",
+                    html: `<div style="
+                        background:#7953b5;
+                        border:2px solid white;
+                        border-radius:50%;
+                        width:36px;
+                        height:36px;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        font-size:20px;
+                    ">🏨</div>`,
+                    iconSize: [36, 36],
+                    iconAnchor: [18, 18]
+                })
+            }
+        ).addTo(personalHotelMarkers);
+
+        marker.tripId = item.id;
+
+        const popup = document.createElement("div");
+
+        popup.innerHTML = `
+            <strong>${escapeHTML(item.name)}</strong>
+            <p>${escapeHTML(item.address)}</p>
+            <p>
+                ${escapeHTML(tripDate(item.start))}
+                —
+                ${escapeHTML(tripDate(item.end))}
+            </p>
+        `;
+
+        marker.bindPopup(popup);
+    });
+}
+
+const renderBeforePersonalTrip = render;
+
+render = function(...args) {
+    const isTrip = currentPage === "profile";
+
+    [
+        "city",
+        "map",
+        "statistics",
+        "filters",
+        "category",
+        "search",
+        "location"
+    ].forEach(id => {
+        $(id).style.display =
+            isTrip ? "none" : "";
+    });
+
+    renderBeforePersonalTrip(...args);
+
+    if (isTrip) {
+        if (typeof clearWalkingRoute === "function") {
+            clearWalkingRoute();
+        }
+
+        $("trip-info").textContent =
+            "Мой персональный маршрут";
+
+        renderPersonalTrip();
+    } else {
+        requestAnimationFrame(() => {
+            map.invalidateSize();
+        });
+    }
+
+    renderPersonalHotels();
+
+    document.querySelectorAll("#navigation button")
+        .forEach(button => {
+            button.classList.toggle(
+                "active",
+                button.dataset.page === currentPage
+            );
+        });
+};
+
+$("search").oninput = () => render();
+$("category").onchange = () => render();
+
+render();
+
