@@ -353,3 +353,224 @@ fetch("./places.json")
         $("places").textContent =
             "База достопримечательностей ещё не загружена";
     });
+    
+    
+// Travel Map — обновление карты
+
+function openPlaceDetails(p) {
+    const dialog = document.createElement("dialog");
+
+    dialog.style.cssText = `
+        width: calc(100% - 32px);
+        max-width: 420px;
+        max-height: 80vh;
+        overflow: auto;
+        background: #25202e;
+        color: white;
+        border: none;
+        border-radius: 20px;
+        padding: 20px;
+        box-sizing: border-box;
+    `;
+
+    dialog.innerHTML = `
+        <button class="close-info"
+            style="float:right">✕</button>
+
+        <h2>${escapeHTML(p.name)}</h2>
+
+        <div style="color:#e6b83e">
+            ${"★".repeat(p.rating || 1)}
+        </div>
+
+        <p>${escapeHTML(p.description)}</p>
+
+        ${p.details && p.details !== p.description
+            ? `<p>${escapeHTML(p.details)}</p>`
+            : ""}
+
+        ${p.hours
+            ? `<p>🕒 ${escapeHTML(p.hours)}</p>`
+            : ""}
+
+        ${p.price
+            ? `<p>💳 ${escapeHTML(p.price)}</p>`
+            : ""}
+
+        <a href="${mapsLink(p)}"
+            style="color:#9ed8ff"
+            target="_blank"
+            rel="noopener">
+            Открыть в Google Maps
+        </a>
+    `;
+
+    document.body.appendChild(dialog);
+
+    dialog.querySelector(".close-info").onclick =
+        () => dialog.close();
+
+    dialog.addEventListener("close",
+        () => dialog.remove());
+
+    dialog.showModal();
+}
+
+const originalRender = render;
+
+render = function(reopenId = null) {
+    originalRender();
+
+    if (currentPage === "profile" ||
+        currentPage === "route") return;
+
+    const list = getPlaces();
+
+    markers.eachLayer((marker) => {
+        const point = marker.getLatLng();
+
+        const index = list.findIndex(p =>
+            Number(p.lat) === point.lat &&
+            Number(p.lng) === point.lng
+        );
+
+        if (index < 0) return;
+
+        const p = list[index];
+
+        const fav = favorites.includes(p.id);
+        const done = visited.includes(p.id);
+
+        const color = done
+            ? "#777777"
+            : fav
+                ? "#df5488"
+                : p.rating === 3
+                    ? "#d4a323"
+                    : "#3289c7";
+
+        marker.setStyle({
+            fillColor: color,
+            radius: 13
+        });
+
+        marker.bindTooltip(String(index + 1), {
+            permanent: true,
+            direction: "center",
+            className: "travel-map-number"
+        });
+
+        const popup = document.createElement("div");
+
+        popup.style.cssText =
+            "width:210px;color:#222";
+
+        popup.innerHTML = `
+            <strong style="font-size:16px">
+                ${escapeHTML(p.name)}
+            </strong>
+
+            <div style="color:#c69b20">
+                ${"★".repeat(p.rating || 1)}
+            </div>
+
+            <p>${escapeHTML(p.description)}</p>
+
+            <button class="map-favorite">
+                ${fav
+                    ? "♥ В избранном"
+                    : "♡ В избранное"}
+            </button>
+
+            <button class="map-visited">
+                ${done
+                    ? "✓ Посещено"
+                    : "Отметить посещение"}
+            </button>
+
+            <button class="map-details">
+                Подробнее →
+            </button>
+
+            <p>
+                <a href="${mapsLink(p)}"
+                    target="_blank"
+                    rel="noopener">
+                    Google Maps
+                </a>
+            </p>
+        `;
+
+        popup.querySelectorAll("button")
+            .forEach(button => {
+                button.style.cssText = `
+                    display:block;
+                    width:100%;
+                    margin:6px 0;
+                    padding:10px;
+                    border:1px solid #ddd;
+                    border-radius:10px;
+                    background:#f5f5f5;
+                    color:#222;
+                    font-size:13px;
+                    cursor:pointer;
+                `;
+            });
+
+        popup.querySelector(".map-favorite")
+            .style.color = fav
+                ? "#df5488" : "#222";
+
+        popup.querySelector(".map-favorite")
+            .onclick = () => {
+                favorites = fav
+                    ? favorites.filter(x => x !== p.id)
+                    : [...favorites, p.id];
+
+                save();
+                render(p.id);
+            };
+
+        popup.querySelector(".map-visited")
+            .onclick = () => {
+                visited = done
+                    ? visited.filter(x => x !== p.id)
+                    : [...visited, p.id];
+
+                save();
+                render(p.id);
+            };
+
+        popup.querySelector(".map-details")
+            .onclick = () => openPlaceDetails(p);
+
+        marker.bindPopup(popup);
+
+        if (reopenId === p.id) {
+            marker.openPopup();
+        }
+    });
+};
+
+const mapNumberStyle =
+    document.createElement("style");
+
+mapNumberStyle.textContent = `
+    .travel-map-number {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: white !important;
+        font-size: 12px !important;
+        font-weight: bold !important;
+        padding: 0 !important;
+        pointer-events: none !important;
+    }
+
+    .travel-map-number::before {
+        display: none !important;
+    }
+`;
+
+document.head.appendChild(mapNumberStyle);
+
